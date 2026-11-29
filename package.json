@@ -1,6 +1,6 @@
 {
   "name": "dsh-inbox",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "private": true,
   "description": "Inbox (Входящие): a Telegram bot for DeepSeek Harness — receive messages, keep the history in DSH, answer from the plugin page or through agent tools, control DSH sessions from an allow-listed chat with the native Telegram menu, and share one command queue between devices over git.",
   "type": "module",
@@ -38,6 +38,23 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "profile": {
+      "settings": [
+        {
+          "kind": "file",
+          "file": "dsh-inbox/state.json",
+          "keys": [
+            "enabled",
+            "allowedChatIds",
+            "allowedUserIds",
+            "ownerUserId",
+            "ownerChatId",
+            "security",
+            "botUsername"
+          ]
+        }
+      ]
     },
     "client": {
       "platform": "web",
