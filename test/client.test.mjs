@@ -444,6 +444,47 @@ test('client.js: страница оформлена по единому сти�
   assert.ok(texts(empty).join(' ').includes('inbox.historyEmpty'))
 })
 
+test('client.js: title/aria-label у неочевидных действий (№16)', async () => {
+  const tree = await renderPage(connectedSnapshot({
+    currentSession: { title: 'Чат', sessionId: 'abcdef123456', running: false, chatId: '123456789' },
+  }))
+  const all = elements(tree)
+  const titled = (key) => all.filter(node => node.props?.title === key)
+  for (const key of [
+    'inbox.refreshTitle',
+    'inbox.tokenTitle',
+    'inbox.saveTitle',
+    'inbox.verifyTitle',
+    'inbox.receiveToggleTitle',
+    'inbox.allowSaveTitle',
+    'inbox.ownerSaveTitle',
+    'inbox.groupsToggleTitle',
+    'inbox.sessionResetTitle',
+    'inbox.menuUpdateTitle',
+    'inbox.profileRefreshTitle',
+    'inbox.sendTitle',
+    'inbox.botFatherTitle',
+  ]) {
+    assert.ok(titled(key).length > 0, `нет title у действия ${key}`)
+  }
+  // Подсказка-текст и aria-label совпадают: кнопка понятна и без наведения.
+  const verify = titled('inbox.verifyTitle')[0]
+  assert.equal(verify.props['aria-label'], 'inbox.verifyTitle')
+  const token = titled('inbox.tokenTitle')[0]
+  assert.equal(token.type, 'input', 'подсказка стоит на поле токена')
+  // Заголовок «Обновить» в шапке — тоже с подсказкой.
+  const header = all.find(node => node.type === 'header')
+  assert.ok(elements(header).some(node => node.props?.title === 'inbox.refreshTitle'))
+})
+
+test('client.js: длинные тексты выровнены по ширине (justify/hyphens, №38)', async () => {
+  const tree = await renderPage(connectedSnapshot())
+  const css = String(elements(tree).find(node => node.type === 'style').props.children)
+  assert.match(css, /\.dsh-inbox-hint\{[^}]*text-align:justify[^}]*hyphens:auto/, 'подсказки justify+hyphens')
+  assert.match(css, /\.dsh-inbox-subtitle\{[^}]*text-align:justify[^}]*hyphens:auto/, 'подзаголовок justify+hyphens')
+  assert.match(css, /\.dsh-inbox-danger-note\{[^}]*text-align:justify[^}]*hyphens:auto/, 'заметка опасной зоны justify')
+})
+
 test('client.js: кнопки — единая система, без белого на белом и fixed width', async () => {
   const { registered } = await loadClient()
   const { component } = registered[0]

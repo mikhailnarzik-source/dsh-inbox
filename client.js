@@ -64,6 +64,21 @@ window.__ModuleLoader__.load({
       panelLabel: 'Inbox',
       pageSubtitle: 'Telegram bot, whitelist and DSH session control from the plugin page',
       refresh: 'Refresh',
+      refreshTitle: 'Refresh the plugin state and the latest messages',
+      tokenTitle: 'Bot token from @BotFather; stored in the DSH secret store',
+      saveTitle: 'Save the token to the DSH secret store',
+      verifyTitle: 'Check the token with Telegram',
+      receiveToggleTitle: 'Turn receiving messages on or off',
+      allowSaveTitle: 'Save the whitelist of allowed chats',
+      ownerSaveTitle: 'Save the owner id',
+      allowAddTitle: 'Add this chat to the whitelist',
+      groupsToggleTitle: 'Allow or forbid group chats',
+      menuUpdateTitle: 'Publish the bot command menu again',
+      profileRefreshTitle: 'Refresh the bot profile from Telegram',
+      sessionResetTitle: 'Detach the chat from the current DSH session',
+      sendTitle: 'Send the reply to the last chat',
+      retryTitle: 'Load the state again',
+      botFatherTitle: 'Open @BotFather in Telegram',
       statusConnected: '✅ connected',
       statusNoToken: '⚠️ no token',
       pollingOn: 'receiving on',
@@ -247,6 +262,21 @@ window.__ModuleLoader__.load({
       panelLabel: 'Входящие',
       pageSubtitle: 'Telegram-бот, белый список и управление сессиями DSH со страницы плагина',
       refresh: 'Обновить',
+      refreshTitle: 'Обновить состояние плагина и последние сообщения',
+      tokenTitle: 'Токен бота от @BotFather; хранится в хранилище секретов DSH',
+      saveTitle: 'Сохранить токен в хранилище секретов DSH',
+      verifyTitle: 'Проверить токен в Telegram',
+      receiveToggleTitle: 'Включить или отключить приём сообщений',
+      allowSaveTitle: 'Сохранить белый список разрешённых чатов',
+      ownerSaveTitle: 'Сохранить id владельца',
+      allowAddTitle: 'Добавить этот чат в белый список',
+      groupsToggleTitle: 'Разрешить или запретить групповые чаты',
+      menuUpdateTitle: 'Опубликовать меню команд бота заново',
+      profileRefreshTitle: 'Обновить профиль бота из Telegram',
+      sessionResetTitle: 'Отвязать чат от текущей сессии DSH',
+      sendTitle: 'Отправить ответ в последний чат',
+      retryTitle: 'Загрузить состояние ещё раз',
+      botFatherTitle: 'Открыть @BotFather в Telegram',
       statusConnected: '✅ подключён',
       statusNoToken: '⚠️ токен не сохранён',
       pollingOn: 'приём включён',
@@ -435,7 +465,7 @@ window.__ModuleLoader__.load({
 .dsh-inbox-icon{flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:14px;font-size:26px;line-height:1;background:linear-gradient(135deg,color-mix(in srgb,var(--dsw-alias-brand-primary) 92%,transparent),color-mix(in srgb,var(--dsw-alias-brand-primary) 62%,transparent));box-shadow:0 6px 16px color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,transparent)}
 .dsh-inbox-heading{display:flex;flex-direction:column;gap:2px;flex:1 1 240px;min-width:0}
 .dsh-inbox-h1{margin:0;font-size:20px;font-weight:600;line-height:26px;color:var(--dsw-alias-label-primary)}
-.dsh-inbox-subtitle{margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dsh-inbox-subtitle{margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:18px;color:var(--dsw-alias-label-secondary);text-align:justify;hyphens:auto}
 .dsh-inbox-header-actions{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
 .dsh-inbox-title{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:600}
 .dsh-inbox-title::before{content:'';flex:none;width:3px;height:14px;border-radius:2px;background:var(--dsw-alias-brand-primary)}
@@ -445,7 +475,7 @@ window.__ModuleLoader__.load({
 .dsh-inbox-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .dsh-inbox-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
 .dsh-inbox-label{font-weight:600}
-.dsh-inbox-hint{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:17px}
+.dsh-inbox-hint{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:17px;text-align:justify;hyphens:auto}
 .dsh-inbox-note{margin:0;font-size:12px;line-height:17px;color:var(--dsw-alias-state-success-primary)}
 .dsh-inbox-note.is-bad{color:var(--dsw-alias-state-error-primary)}
 .dsh-inbox-error{margin:0;font-size:12px;line-height:17px;color:var(--dsw-alias-state-error-primary)}
@@ -701,6 +731,7 @@ window.__ModuleLoader__.load({
       /** Ряд «есть изменения» и кнопка сохранения рядом с полями карточки. */
       function SaveBar(props) {
         const dirty = props.dirty === true;
+        const title = typeof props.title === 'string' && props.title !== '' ? props.title : undefined;
         return h('div', { className: 'dsh-inbox-savebar' },
           h('span', {
             className: dirty ? 'dsh-inbox-savebar-badge is-dirty' : 'dsh-inbox-savebar-badge',
@@ -710,6 +741,8 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button',
               className: 'dsh-inbox-button is-primary',
+              title,
+              'aria-label': title,
               disabled: props.busy === true || props.disabled === true,
               onClick: props.onSave,
             }, props.label ?? t('save'))));
@@ -1140,6 +1173,7 @@ window.__ModuleLoader__.load({
               type: 'password',
               autoComplete: 'off',
               spellCheck: false,
+              title: t('tokenTitle'),
               placeholder: configured ? t('tokenPlaceholderSet') : t('tokenPlaceholderUnset'),
               value: draft,
               disabled: busy !== '' || snapshot?.writable === false,
@@ -1153,6 +1187,7 @@ window.__ModuleLoader__.load({
             busy: busy !== '',
             dirty: tokenDirty,
             label: busy === 'save' ? t('saving') : t('save'),
+            title: t('saveTitle'),
             disabled: draft.trim() === '',
             onSave: () => void submitToken(),
           }),
@@ -1165,6 +1200,8 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: 'dsh-inbox-button',
               disabled: busy !== '' || !configured,
+              title: t('verifyTitle'),
+              'aria-label': t('verifyTitle'),
               onClick: () => {
                 if (busy !== '') return;
                 setBusy('verify');
@@ -1199,6 +1236,8 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: 'dsh-inbox-button',
               disabled: busy !== '',
+              title: t('receiveToggleTitle'),
+              'aria-label': t('receiveToggleTitle'),
               onClick: () => void setReceiving(!enabled),
             }, enabled ? t('disable') : t('enable')),
           ),
@@ -1229,6 +1268,7 @@ window.__ModuleLoader__.load({
             busy: busy !== '',
             dirty: allowDirty,
             label: busy === 'allow' ? t('allowSaving') : t('allowSave'),
+            title: t('allowSaveTitle'),
             onSave: () => void saveAllowlist(),
           }),
           h('p', { className: 'dsh-inbox-hint' }, t('usersHint')),
@@ -1255,6 +1295,8 @@ window.__ModuleLoader__.load({
                           type: 'button',
                           className: 'dsh-inbox-button',
                           disabled: busy !== '',
+                          title: t('allowAddTitle'),
+                          'aria-label': t('allowAddTitle'),
                           onClick: () => void allowThisChat(chat.chatId, chat.userId),
                         }, t('allowAdd')),
                   )),
@@ -1297,6 +1339,7 @@ window.__ModuleLoader__.load({
             busy: busy !== '',
             dirty: ownerDirty,
             label: busy === 'owner' ? t('saving') : t('ownerSave'),
+            title: t('ownerSaveTitle'),
             disabled: ownerDraft.trim() === '',
             onSave: () => void saveOwner(),
           }),
@@ -1307,6 +1350,8 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: groupsEnabled ? 'dsh-inbox-button is-danger' : 'dsh-inbox-button',
               disabled: busy !== '',
+              title: t('groupsToggleTitle'),
+              'aria-label': t('groupsToggleTitle'),
               onClick: () => void setGroups(!groupsEnabled),
             }, groupsEnabled ? t('groupsDeny') : t('groupsAllow')),
           ),
@@ -1336,6 +1381,8 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   className: 'dsh-inbox-button',
                   disabled: busy !== '',
+                  title: t('sessionResetTitle'),
+                  'aria-label': t('sessionResetTitle'),
                   onClick: () => void resetSession(currentSession.chatId),
                 }, t('sessionReset')),
               ),
@@ -1366,6 +1413,8 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: 'dsh-inbox-button is-primary',
               disabled: busy !== '',
+              title: t('menuUpdateTitle'),
+              'aria-label': t('menuUpdateTitle'),
               onClick: () => void refreshMenu(),
             }, busy === 'menu' ? t('menuUpdating') : t('menuUpdate')),
           ),
@@ -1393,6 +1442,8 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: 'dsh-inbox-button is-primary',
               disabled: busy !== '',
+              title: t('profileRefreshTitle'),
+              'aria-label': t('profileRefreshTitle'),
               onClick: () => void refreshProfile(),
             }, busy === 'profile' ? t('profileRefreshing') : t('profileRefresh')),
           ),
@@ -1466,6 +1517,8 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: 'dsh-inbox-button is-primary',
               disabled: busy !== '' || reply.trim() === '',
+              title: t('sendTitle'),
+              'aria-label': t('sendTitle'),
               onClick: () => void sendReply(),
             }, busy === 'send' ? t('sending') : t('send')),
           ),
@@ -1481,6 +1534,7 @@ window.__ModuleLoader__.load({
             href: 'https://t.me/BotFather',
             target: '_blank',
             rel: 'noreferrer noopener',
+            title: t('botFatherTitle'),
           }, t('botFather')),
           h('p', { className: 'dsh-inbox-hint' }, t('scopeNote')),
         );
@@ -1627,7 +1681,13 @@ window.__ModuleLoader__.load({
         const commonNotices = [
           phase === 'error'
             ? h('p', { className: 'dsh-inbox-error' }, t('loadFailed'), ' ',
-                h('button', { type: 'button', className: 'dsh-inbox-button', onClick: () => void refresh() }, t('retry')))
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-inbox-button',
+                  title: t('retryTitle'),
+                  'aria-label': t('retryTitle'),
+                  onClick: () => void refresh(),
+                }, t('retry')))
             : null,
           snapshot?.lastError
             ? h('p', { className: 'dsh-inbox-error' }, `${t('lastError')} ${snapshot.lastError}`)
@@ -1706,6 +1766,8 @@ window.__ModuleLoader__.load({
               h('button', {
                 type: 'button',
                 className: 'dsh-inbox-button is-small',
+                title: t('refreshTitle'),
+                'aria-label': t('refreshTitle'),
                 onClick: () => void refresh(),
               }, t('refresh')),
             ),
