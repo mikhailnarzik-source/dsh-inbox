@@ -370,6 +370,59 @@ test('client.js: сохранение рядом с полями — бейдж 
   assert.ok(elements(tokenCard).some(node => node.type === 'button' && texts(node).join('') === 'inbox.save'))
 })
 
+test('client.js: компактные настройки — на виду статус, приём, очередь и отправка', async () => {
+  const tree = await renderPage(connectedSnapshot())
+  const all = elements(tree)
+  const page = all.find(node => node.props?.className === 'dsh-inbox')
+  assert.ok(page, 'страница «Входящих»')
+
+  // В «Дополнительно» свёрнуто всё техническое.
+  const more = all.find(node => node.props?.className === 'dsh-inbox-acc')
+  assert.ok(more, 'есть свёрнутый блок «Дополнительно»')
+  const moreTexts = texts(more).join(' ')
+  for (const key of [
+    'inbox.tokenLabel',
+    'inbox.allowTitle',
+    'inbox.securityTitle',
+    'inbox.sessionBlockTitle',
+    'inbox.menuTitle',
+    'inbox.profileTitle',
+    'inbox.commandsTitle',
+    'inbox.queueTitle',
+    'inbox.howTitle',
+  ]) {
+    assert.ok(moreTexts.includes(key), `в «Дополнительно» есть ${key}`)
+  }
+
+  // На виду: переключатель приёма, статус очереди, история с отправкой.
+  // Свёрнутые аккордеоны в подсчёт не входят.
+  const visibleBlocks = [...page.props.children].filter(child =>
+    child !== null && child !== undefined
+    && !(typeof child.props?.className === 'string' && child.props.className.startsWith('dsh-inbox-acc')))
+  const visibleTexts = texts(visibleBlocks).join(' ')
+  for (const key of ['inbox.receiveTitle', 'inbox.historyTitle', 'inbox.replyLabel', 'inbox.send']) {
+    assert.ok(visibleTexts.includes(key), `на виду есть ${key}`)
+  }
+  const queueStatusCard = all.find(node => node.props?.className === 'dsh-inbox-card'
+    && elements(node).some(child => texts(child).join('') === 'inbox.queueTitle')
+    && elements(node).some(child => child.props?.className === 'dsh-inbox-badge is-off'))
+  assert.ok(queueStatusCard, 'статус очереди показан отдельной карточкой')
+
+  // Статус приёма не дублируется в шапке: там только подключение и «Обновить».
+  const header = all.find(node => node.type === 'header')
+  const headerTexts = texts(header).join(' ')
+  assert.ok(headerTexts.includes('inbox.statusConnected'), 'в шапке статус подключения')
+  assert.equal(headerTexts.includes('inbox.pollingOn'), false, 'статус приёма не дублируется в шапке')
+  assert.equal(headerTexts.includes('inbox.pollingOff'), false, 'статус приёма не дублируется в шапке')
+
+  // Длинное описание — одна строка с подсказкой title.
+  const clipped = all.find(node => node.props?.className === 'dsh-inbox-hint is-clip'
+    && node.props?.title === 'inbox.receiveHint')
+  assert.ok(clipped, 'описание приёма сжато до строки с title')
+  const css = String(all.find(node => node.type === 'style').props.children)
+  assert.match(css, /\.dsh-inbox-hint\.is-clip\{[^}]*white-space:nowrap[^}]*text-overflow:ellipsis/, 'CSS однострочной подсказки')
+})
+
 test('client.js: страница оформлена по единому стилю', async () => {
   const tree = await renderPage(connectedSnapshot())
   const all = elements(tree)

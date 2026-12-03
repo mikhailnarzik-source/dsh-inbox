@@ -260,7 +260,7 @@ window.__ModuleLoader__.load({
       webhookFailed: 'Could not remove the webhook.',
       connectFirst: 'The whitelist, the current session, commands and the shared queue appear after the bot is connected: save the token and press “Check”.',
       moreTitle: 'More',
-      moreHint: 'The shared command queue between devices — only needed on several machines.',
+      moreHint: 'Technical settings are folded here: bot token and check, whitelist, security, session, commands, bot menu/profile and the shared queue.',
       dangerTitle: 'Danger zone',
       dangerHint: 'Clearing the history and removing the token cannot be undone. Removing the token also turns receiving off.',
       unsaved: 'unsaved changes',
@@ -471,7 +471,7 @@ window.__ModuleLoader__.load({
       webhookFailed: 'Не удалось снять webhook.',
       connectFirst: 'Белый список, текущая сессия, команды и очередь появятся после подключения бота: сохраните токен и нажмите «Проверить».',
       moreTitle: 'Дополнительно',
-      moreHint: 'Общая очередь команд между устройствами — нужна, только если работаете на нескольких машинах.',
+      moreHint: 'Здесь свёрнуты технические настройки: токен бота и проверка, белый список, безопасность, сессия, команды, меню и профиль бота, общая очередь.',
       dangerTitle: 'Опасная зона',
       dangerHint: 'Очистка истории и удаление токена необратимы. Удаление токена выключает приём сообщений.',
       unsaved: 'есть изменения',
@@ -503,6 +503,7 @@ window.__ModuleLoader__.load({
 .dsh-inbox-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
 .dsh-inbox-label{font-weight:600}
 .dsh-inbox-hint{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:17px;text-align:justify;hyphens:auto}
+.dsh-inbox-hint.is-clip{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;hyphens:none}
 .dsh-inbox-note{margin:0;font-size:12px;line-height:17px;color:var(--dsw-alias-state-success-primary)}
 .dsh-inbox-note.is-bad{color:var(--dsw-alias-state-error-primary)}
 .dsh-inbox-error{margin:0;font-size:12px;line-height:17px;color:var(--dsw-alias-state-error-primary)}
@@ -748,6 +749,7 @@ window.__ModuleLoader__.load({
             type: 'button',
             className: 'dsh-inbox-acc-toggle',
             'aria-expanded': open === true ? 'true' : 'false',
+            title: props.title,
             onClick: toggle,
           },
           h('span', { className: 'dsh-inbox-acc-chevron', 'aria-hidden': true }, open === true ? '▾' : '▸'),
@@ -1212,6 +1214,10 @@ window.__ModuleLoader__.load({
             : queueSource === 'env'
               ? t('queueSourceEnv')
               : t('queueSourceNone');
+        // Строка статуса очереди на виду: только цифры и состояние, без полей.
+        const queueStatusLine = queueConfigured
+          ? `${t('queueSource')} ${queueSourceLabel} · ${t('queueNew')}: ${queueCounts.new ?? 0} · ${t('queueInProgress')}: ${queueCounts.inProgress ?? 0} · ${t('queueDone')}: ${queueCounts.done ?? 0} · ${t('queueLastSync')} ${queueLastSync === '' ? t('queueNever') : queueLastSync}`
+          : t('queueInline');
         const commandLines = [
           t('cmdHelp'),
           t('cmdStatus'),
@@ -1293,22 +1299,17 @@ window.__ModuleLoader__.load({
               type: 'button',
               role: 'switch',
               'aria-checked': enabled,
-              'aria-label': t('receiveTitle'),
+              'aria-label': t('receiveToggleTitle'),
+              title: t('receiveToggleTitle'),
               className: enabled ? 'dsh-inbox-switch is-on' : 'dsh-inbox-switch',
               disabled: busy !== '',
               onClick: () => void setReceiving(!enabled),
             }, h('span', { className: 'dsh-inbox-knob' })),
             h('span', { className: 'dsh-inbox-card-title' }, t('receiveTitle')),
-            h('button', {
-              type: 'button',
-              className: 'dsh-inbox-button',
-              disabled: busy !== '',
-              title: t('receiveToggleTitle'),
-              'aria-label': t('receiveToggleTitle'),
-              onClick: () => void setReceiving(!enabled),
-            }, enabled ? t('disable') : t('enable')),
+            h('span', { className: enabled ? 'dsh-inbox-badge is-on' : 'dsh-inbox-badge' },
+              enabled ? t('pollingOn') : t('pollingOff')),
           ),
-          h('p', { className: 'dsh-inbox-hint' }, t('receiveHint')),
+          h('p', { className: 'dsh-inbox-hint is-clip', title: t('receiveHint') }, t('receiveHint')),
         );
 
         const allowCard = h(
@@ -1695,12 +1696,6 @@ window.__ModuleLoader__.load({
                   disabled: busy !== '',
                   onClick: () => void setListener(!queueListener),
                 }, busy === 'queue-listener' ? t('queueSwitching') : (queueListener ? t('queueUnlisten') : t('queueListen'))),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-inbox-button is-primary',
-                  disabled: busy !== '',
-                  onClick: () => void syncQueue(),
-                }, busy === 'queue-sync' ? t('queueSyncing') : t('queueSync')),
               )
             : null,
           queueConfigured
@@ -1740,15 +1735,58 @@ window.__ModuleLoader__.load({
           h('p', { className: 'dsh-inbox-hint' }, t('queueHint')),
         );
 
-        const moreAccordion = h(
+        // Статус очереди — на виду: настроена ли она, слушает ли это устройство
+        // и сколько команд в работе. Поля и переключатель слушателя — в «Дополнительно».
+        const queueStatusCard = h(
+          'div',
+          { className: 'dsh-inbox-card' },
+          h(
+            'div',
+            { className: 'dsh-inbox-row' },
+            h('span', { className: 'dsh-inbox-card-title' }, t('queueTitle')),
+            h('span', { className: queueConfigured ? 'dsh-inbox-badge is-on' : 'dsh-inbox-badge is-off' },
+              queueConfigured ? t('queueConfigured') : t('queueNotConfigured')),
+            queueConfigured
+              ? h('span', { className: queueListener ? 'dsh-inbox-badge is-on' : 'dsh-inbox-badge' },
+                  queueListener ? t('queueListenerOn') : t('queueListenerOff'))
+              : null,
+          ),
+          h('p', { className: 'dsh-inbox-hint is-clip', title: queueStatusLine }, queueStatusLine),
+          queueConfigured
+            ? h(
+                'div',
+                { className: 'dsh-inbox-row' },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-inbox-button',
+                  disabled: busy !== '',
+                  title: t('queueSync'),
+                  'aria-label': t('queueSync'),
+                  onClick: () => void syncQueue(),
+                }, busy === 'queue-sync' ? t('queueSyncing') : t('queueSync')),
+              )
+            : null,
+        );
+
+        // «Дополнительно»: всё техническое свёрнуто; на виду остаются статус,
+        // приём, очередь-статус и отправка.
+        const advancedAccordion = h(
           Accordion,
           {
             storageKey: MORE_OPEN_KEY,
             title: t('moreTitle'),
-            badge: queueConfigured ? t('queueConfigured') : t('queueNotConfigured'),
+            badge: queueConfigured ? t('queueConfigured') : '',
           },
           h('p', { className: 'dsh-inbox-hint' }, t('moreHint')),
+          tokenCard,
+          allowCard,
+          securityCard,
+          sessionCard,
+          menuCard,
+          profileCard,
+          commandsCard,
           queueCard,
+          howToCard,
         );
 
         const dangerAccordion = h(
@@ -1830,17 +1868,10 @@ window.__ModuleLoader__.load({
         // белый список, сессия, команды и очередь появятся после подключения.
         const body = connected
           ? [
-              tokenCard,
               receiveCard,
-              allowCard,
-              securityCard,
-              sessionCard,
-              menuCard,
-              profileCard,
-              commandsCard,
+              queueStatusCard,
               historyCard,
-              howToCard,
-              moreAccordion,
+              advancedAccordion,
               dangerAccordion,
             ]
           : [
@@ -1888,8 +1919,6 @@ window.__ModuleLoader__.load({
                 configured
                   ? `${t('statusConnected')}${snapshot?.botUsername ? ` @${snapshot.botUsername}` : ''}`
                   : t('statusNoToken')),
-              h('span', { className: enabled ? 'dsh-inbox-pill is-ok' : 'dsh-inbox-pill' },
-                enabled ? t('pollingOn') : t('pollingOff')),
               h('button', {
                 type: 'button',
                 className: 'dsh-inbox-button is-small',
