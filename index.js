@@ -52,7 +52,8 @@ import {
 } from './lib/menu.mjs'
 import { callbackFromUpdate, messageFromUpdate } from './lib/messages.mjs'
 import { botIdFromToken, loadOrCreateDevice } from './lib/device.mjs'
-import { QUEUE_BRANCH, createGitQueue, resolveSyncRemote } from './lib/queue.mjs'
+import { QUEUE_BRANCH, createGitQueue } from './lib/queue.mjs'
+import { readQueueSettings, writeQueueSettings } from './lib/queue-settings.mjs'
 import { createQueueWorker } from './lib/queue-worker.mjs'
 import {
   RATE_HOUR_LIMIT,
@@ -127,6 +128,9 @@ const QUEUE_LISTENER_PATH = '/api/dsh-inbox/queue/listener'
 /** Route the page calls to sync the shared queue now. */
 const QUEUE_SYNC_PATH = '/api/dsh-inbox/queue/sync'
 
+/** Route the page calls to save the queue remote/branch into the plugin's own file. */
+const QUEUE_SETTINGS_PATH = '/api/dsh-inbox/queue/settings'
+
 /** Route the page calls to publish the bot profile (name/description/menu button). */
 const PROFILE_REFRESH_PATH = '/api/dsh-inbox/profile/refresh'
 
@@ -194,6 +198,19 @@ export function apply(ctx) {
   /** Queue worker; `null` until `ready` resolves. */
   let worker = null
 
+  /** Effective queue settings: own `queue.json`, a dsh-sync fallback or an env override. */
+  let queueSettings = {
+    version: 1,
+    remote: '',
+    branch: QUEUE_BRANCH,
+    updatedAt: '',
+    source: 'none',
+    fallback: false,
+    warning: '',
+    error: '',
+    file: '',
+  }
+
   /** Last queue-level failure, for the page and the status tool. */
   let queueLastError = ''
 
@@ -220,6 +237,40 @@ export function apply(ctx) {
   }
 
   /**
+   * Build the git queue and its worker for the effective settings. Called once
+   * from `ready` and again after the owner saves new queue settings.
+   */
+  function mountQueueRuntime() {
+    queue = createGitQueue({
+      remoteUrl: queueSettings.remote,
+      branch: queueSettings.branch,
+      device: { id: device.id, name: device.name },
+      getBotId: () => botId,
+    })
+    worker = createQueueWorker({
+      queue,
+      execute: executeQueuedCommand,
+      send: sendQueuedReply,
+      isListener: () => state.queue?.listener === true,
+      intervalMs: Number.isFinite(Number(process.env.DSH_INBOX_QUEUE_INTERVAL_MS)) && process.env.DSH_INBOX_QUEUE_INTERVAL_MS !== ''
+        ? Number(process.env.DSH_INBOX_QUEUE_INTERVAL_MS)
+        : 1200,
+      getClaimWaitMs: async () => {
+        // One published device means no competitor: shorten the settle window.
+        try {
+          const devices = await queue.statuses()
+          const others = devices.filter(entry => entry.deviceId !== device.id)
+          if (others.length === 0 && state.queue?.listener === true) return 400
+        } catch {
+          // keep the default
+        }
+        return undefined
+      },
+      log: message => console.warn(message),
+    })
+  }
+
+  /**
    * Load the state file, the device identity and the shared queue. Routes and
    * tools await this promise, so the queue is ready before the first poll.
    */
@@ -233,33 +284,12 @@ export function apply(ctx) {
       device = { id: '', name: '' }
     }
     if (device.id !== '') {
-      const remoteUrl = await resolveSyncRemote()
-      queue = createGitQueue({
-        remoteUrl,
-        device: { id: device.id, name: device.name },
-        getBotId: () => botId,
-      })
-      worker = createQueueWorker({
-        queue,
-        execute: executeQueuedCommand,
-        send: sendQueuedReply,
-        isListener: () => state.queue?.listener === true,
-        intervalMs: Number.isFinite(Number(process.env.DSH_INBOX_QUEUE_INTERVAL_MS)) && process.env.DSH_INBOX_QUEUE_INTERVAL_MS !== ''
-          ? Number(process.env.DSH_INBOX_QUEUE_INTERVAL_MS)
-          : 1200,
-        getClaimWaitMs: async () => {
-          // One published device means no competitor: shorten the settle window.
-          try {
-            const devices = await queue.statuses()
-            const others = devices.filter(entry => entry.deviceId !== device.id)
-            if (others.length === 0 && state.queue?.listener === true) return 400
-          } catch {
-            // keep the default
-          }
-          return undefined
-        },
-        log: message => console.warn(message),
-      })
+      try {
+        queueSettings = await readQueueSettings()
+      } catch (error) {
+        queueSettings = { ...queueSettings, remote: '', branch: QUEUE_BRANCH, error: `не удалось прочитать настройки очереди: ${error?.message ?? error}` }
+      }
+      mountQueueRuntime()
       if (state.deviceId !== device.id) {
         update({ deviceId: device.id })
         await persist()
@@ -297,10 +327,22 @@ export function apply(ctx) {
   async function queueStatus() {
     await ready
     const ws = worker?.status?.() ?? {}
+    const configured = queue !== null && queue.configured()
+    const settingsError = typeof queueSettings.error === 'string' ? queueSettings.error : ''
+    const lastError = (typeof ws.lastError === 'string' && ws.lastError !== '' ? ws.lastError : '')
+      || queueLastError
+      || settingsError
     const base = {
-      configured: queue !== null && queue.configured(),
-      mode: queue !== null && queue.configured() ? 'queue' : 'inline',
-      branch: QUEUE_BRANCH,
+      configured,
+      mode: configured ? 'queue' : 'inline',
+      branch: queue?.branch ?? queueSettings.branch ?? QUEUE_BRANCH,
+      remote: configured ? (queue.remoteUrl ?? '') : (queueSettings.remote ?? ''),
+      // Where the effective remote came from: the plugin's own queue.json, a
+      // read-only dsh-sync fallback, an environment override, or nowhere.
+      source: queueSettings.source ?? 'none',
+      fallback: queueSettings.fallback === true,
+      warning: queueSettings.warning ?? '',
+      settingsError,
       device: { id: device.id, name: device.name, botId },
       listener: state.queue?.listener === true,
       polling: poller.running,
@@ -315,10 +357,9 @@ export function apply(ctx) {
         lastError: typeof ws.lastError === 'string' ? ws.lastError : '',
       },
       lastSyncAt: Number(ws.lastSyncAt) || 0,
-      lastError: typeof ws.lastError === 'string' && ws.lastError !== '' ? ws.lastError : queueLastError,
+      lastError,
     }
-    if (queue === null || !queue.configured()) return base
-    base.remote = queue.remoteUrl
+    if (!configured) return base
     let snapshot = { items: [], counts: base.counts }
     try {
       snapshot = await queue.snapshot()
@@ -357,6 +398,52 @@ export function apply(ctx) {
       })
     } catch (error) {
       queueLastError = `не удалось обновить статус устройства: ${error?.message ?? error}`
+    }
+  }
+
+  /**
+   * Save the queue remote/branch into the plugin's own `queue.json` and switch
+   * the runtime over to the new settings. The foreign dsh-sync file is never
+   * written: a fallback remote is copied into the own file only by this save.
+   * @param input - `{ remote, branch }`.
+   * @returns `{ ok, message, queue }`.
+   */
+  async function saveQueueSettings(input = {}) {
+    await ready
+    const written = await writeQueueSettings({
+      remote: typeof input?.remote === 'string' ? input.remote : '',
+      branch: typeof input?.branch === 'string' ? input.branch : '',
+    })
+    if (written.ok !== true) {
+      return { ok: false, message: written.message ?? 'не удалось сохранить настройки очереди', queue: await queueStatus() }
+    }
+    const previousRemote = queue === null ? '' : queue.remoteUrl
+    const previousBranch = queue === null ? '' : queue.branch
+    queueSettings = written.settings
+    queueLastError = ''
+    const changed = previousRemote !== queueSettings.remote || previousBranch !== queueSettings.branch
+    if (changed) {
+      // The old clone may still hold commands of the previous remote/branch:
+      // dropping it makes the next pull start from the new remote's history.
+      worker?.stop()
+      worker = null
+      if (queue !== null) {
+        try {
+          await queue.reset()
+        } catch (error) {
+          queueLastError = `не удалось очистить локальную копию очереди: ${error?.message ?? error}`
+        }
+      }
+      mountQueueRuntime()
+    }
+    if (queue !== null && queue.configured()) {
+      worker?.start()
+      await pushDeviceStatus()
+    }
+    return {
+      ok: true,
+      message: written.message,
+      queue: await queueStatus(),
     }
   }
 
@@ -562,7 +649,7 @@ export function apply(ctx) {
       `Группы: ${state.security?.groupsEnabled === true ? 'разрешены' : 'запрещены'}`,
       `Белый список: ${state.allowedUserIds.length === 0 ? 'пуст — управлять нельзя никому' : `${state.allowedUserIds.length} польз.`}`,
       `Проект: ${cwd}`,
-      `Очередь: ${queue !== null && queue.configured() ? (state.queue?.listener === true ? 'настроена, это устройство слушает Telegram' : 'настроена, это исполнитель') : 'inline, без remote'}`,
+      `Очередь: ${queue !== null && queue.configured() ? (state.queue?.listener === true ? 'настроена, это устройство слушает Telegram' : 'настроена, это исполнитель') : 'локальная, без remote'}`,
       '',
       'Изменить белый список, владельца и разрешение групп можно на странице плагина «Входящие».',
     ]
@@ -1564,7 +1651,12 @@ export function apply(ctx) {
     await ready
     if (enabled === true) {
       if (queue === null || !queue.configured()) {
-        return { ok: false, listener: false, enabled: state.enabled, message: 'Общая очередь не настроена: заполните remote в ~/.dsh/dsh-sync.json.' }
+        return {
+          ok: false,
+          listener: false,
+          enabled: state.enabled,
+          message: 'Общая очередь не настроена: укажите remote в настройках очереди на странице «Входящие» (файл ~/.dsh/dsh-inbox/queue.json). dsh-sync не требуется.',
+        }
       }
       const token = await resolveToken()
       if (token === '') {
@@ -1854,7 +1946,7 @@ export function apply(ctx) {
         fetch: async () => {
           await ready
           if (queue === null || !queue.configured()) {
-            return json({ ok: false, message: 'Общая очередь не настроена: заполните remote в ~/.dsh/dsh-sync.json.' })
+            return json({ ok: false, message: 'Общая очередь не настроена: укажите remote в настройках очереди на странице «Входящие». dsh-sync не требуется.' })
           }
           const result = worker === null ? { ok: false } : await worker.runNow()
           await pushDeviceStatus()
@@ -1864,6 +1956,17 @@ export function apply(ctx) {
             executed: result.executed ?? [],
             queue: await queueStatus(),
           })
+        },
+      })
+      ctx.connection.fetch.register({
+        path: QUEUE_SETTINGS_PATH,
+        methods: ['POST'],
+        requestBody: 'buffered',
+        fetch: async request => {
+          await ready
+          const body = await readBody(request)
+          const result = await saveQueueSettings(body)
+          return json(result)
         },
       })
       ctx.connection.fetch.register({
@@ -1965,6 +2068,7 @@ export function apply(ctx) {
         addAllowedChat,
         currentSessionInfo: currentSessionForLastChat,
         queueStatus,
+        saveQueueSettings,
         setListener,
       })) {
         try {

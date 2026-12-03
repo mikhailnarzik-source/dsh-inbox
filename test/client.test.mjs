@@ -534,3 +534,42 @@ test('client.js: кнопки — единая система, без белог
   assert.match(css, /@media \(max-width:900px\)/)
   assert.match(css, /@media \(max-width:640px\)\{\.dsh-inbox\{padding:16px 14px 28px/)
 })
+
+test('client.js: настройки очереди — поля remote/ветки, сохранение и fallback-статус', async () => {
+  const fallbackTree = await renderPage(connectedSnapshot({
+    queue: {
+      configured: true,
+      mode: 'queue',
+      source: 'dsh-sync',
+      fallback: true,
+      warning: 'warning',
+      remote: 'git@example.com:user/dsh-sync.git',
+      branch: 'inbox-team',
+      counts: { new: 0, inProgress: 0, done: 0 },
+      devices: [],
+      inProgress: [],
+      listener: false,
+    },
+  }))
+  const remoteInput = elements(fallbackTree).find(node => node.props?.id === 'dsh-inbox-queue-remote')
+  assert.ok(remoteInput, 'поле remote')
+  assert.equal(remoteInput.type, 'input')
+  assert.equal(remoteInput.props.value, 'git@example.com:user/dsh-sync.git')
+  const branchInput = elements(fallbackTree).find(node => node.props?.id === 'dsh-inbox-queue-branch')
+  assert.ok(branchInput, 'поле ветки')
+  assert.equal(branchInput.props.value, 'inbox-team')
+  const saveButton = elements(fallbackTree).find(node => node.type === 'button' && texts(node).join('') === 'inbox.queueSave')
+  assert.ok(saveButton, 'кнопка сохранения настроек очереди')
+  const labels = texts(fallbackTree).join(' ')
+  assert.ok(labels.includes('inbox.queueSource'), 'источник настроек виден')
+  assert.ok(labels.includes('inbox.queueSourceSync'), 'fallback помечен как dsh-sync')
+  assert.ok(labels.includes('inbox.queueFallback'), 'предупреждение о fallback')
+  assert.ok(labels.includes('inbox.queueSettingsHint'), 'подсказка про свой queue.json')
+  assert.equal(labels.includes('inbox.queueInline'), false, 'настроенная очередь не показывает локальный режим')
+
+  const localTree = await renderPage(connectedSnapshot())
+  const localRemote = elements(localTree).find(node => node.props?.id === 'dsh-inbox-queue-remote')
+  assert.ok(localRemote, 'поля очереди видны и без remote')
+  assert.equal(localRemote.props.value, '')
+  assert.ok(texts(localTree).join(' ').includes('inbox.queueInline'), 'локальный режим объяснён')
+})

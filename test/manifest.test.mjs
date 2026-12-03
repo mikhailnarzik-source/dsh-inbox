@@ -16,10 +16,10 @@ async function exists(relative) {
   await access(join(ROOT, relative))
 }
 
-test('package.json: bundle-патч, клиент, версия 0.5.8 и экспорты ресурсов', async () => {
+test('package.json: bundle-патч, клиент, версия 0.5.9 и экспорты ресурсов', async () => {
   const manifest = await readJson('package.json')
   assert.equal(manifest.name, 'dsh-inbox')
-  assert.equal(manifest.version, '0.5.8')
+  assert.equal(manifest.version, '0.5.9')
   assert.equal(manifest.type, 'module')
   assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml')
   assert.equal(manifest.dsh?.client?.platform, 'web')
@@ -118,6 +118,7 @@ test('index.js объявляет имя, inject, apply и не содержит
     '/api/dsh-inbox/menu/refresh',
     '/api/dsh-inbox/queue/listener',
     '/api/dsh-inbox/queue/sync',
+    '/api/dsh-inbox/queue/settings',
   ]) {
     assert.ok(source.includes(path), `маршрут ${path} объявлен`)
   }
@@ -139,6 +140,7 @@ test('index.js объявляет имя, inject, apply и не содержит
     'telegram_allowed',
     'telegram_listen',
     'telegram_messages',
+    'telegram_queue_setup',
     'telegram_queue_status',
     'telegram_send',
     'telegram_status',

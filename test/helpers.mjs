@@ -16,13 +16,17 @@ export async function withTempInbox(body) {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-inbox-test-'))
   const previous = process.env.DSH_INBOX_DIR
   const previousSync = process.env.DSH_INBOX_SYNC_CONFIG
+  const previousQueueConfig = process.env.DSH_INBOX_QUEUE_CONFIG
+  const previousQueueBranch = process.env.DSH_INBOX_QUEUE_BRANCH
   const previousRemote = process.env.DSH_INBOX_QUEUE_REMOTE
   const previousQueueDir = process.env.DSH_INBOX_QUEUE_DIR
   const previousRate = process.env.DSH_INBOX_RATE_LIMIT_MS
   const previousHour = process.env.DSH_INBOX_RATE_HOUR_LIMIT
   process.env.DSH_INBOX_DIR = dir
-  // Never touch the real dsh-sync settings or remote from a test.
+  // Never touch the real dsh-sync queue settings or remote from a test.
   process.env.DSH_INBOX_SYNC_CONFIG = join(dir, 'no-sync-config.json')
+  delete process.env.DSH_INBOX_QUEUE_CONFIG
+  delete process.env.DSH_INBOX_QUEUE_BRANCH
   delete process.env.DSH_INBOX_QUEUE_REMOTE
   delete process.env.DSH_INBOX_QUEUE_DIR
   // Rate limits off by default; the security tests switch them on explicitly.
@@ -35,6 +39,10 @@ export async function withTempInbox(body) {
     else process.env.DSH_INBOX_DIR = previous
     if (previousSync === undefined) delete process.env.DSH_INBOX_SYNC_CONFIG
     else process.env.DSH_INBOX_SYNC_CONFIG = previousSync
+    if (previousQueueConfig === undefined) delete process.env.DSH_INBOX_QUEUE_CONFIG
+    else process.env.DSH_INBOX_QUEUE_CONFIG = previousQueueConfig
+    if (previousQueueBranch === undefined) delete process.env.DSH_INBOX_QUEUE_BRANCH
+    else process.env.DSH_INBOX_QUEUE_BRANCH = previousQueueBranch
     if (previousRemote === undefined) delete process.env.DSH_INBOX_QUEUE_REMOTE
     else process.env.DSH_INBOX_QUEUE_REMOTE = previousRemote
     if (previousQueueDir === undefined) delete process.env.DSH_INBOX_QUEUE_DIR

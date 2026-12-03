@@ -36,12 +36,12 @@ async function mount(options = {}) {
   return ctx
 }
 
-test('инструменты: зарегистрированы семь telegram_* инструментов с короткими описаниями', async () => {
+test('инструменты: зарегистрированы восемь telegram_* инструментов с короткими описаниями', async () => {
   await withTempInbox(async () => {
     const ctx = await mount()
     try {
       const names = ctx.toolsList.map(tool => tool.name).sort()
-      assert.deepEqual(names, ['telegram_allow', 'telegram_allowed', 'telegram_listen', 'telegram_messages', 'telegram_queue_status', 'telegram_send', 'telegram_status'])
+      assert.deepEqual(names, ['telegram_allow', 'telegram_allowed', 'telegram_listen', 'telegram_messages', 'telegram_queue_setup', 'telegram_queue_status', 'telegram_send', 'telegram_status'])
       for (const tool of ctx.toolsList) {
         assert.ok(tool.description.length <= 180, `${tool.name}: description ${tool.description.length} > 180`)
       }
@@ -269,7 +269,30 @@ test('telegram_queue_status: без remote показывает режим inlin
       const text = await tool.execute({})
       assert.match(text, /Общая очередь команд: не настроена/)
       assert.match(text, /inline/)
-      assert.match(text, /dsh-sync\.json/)
+      assert.match(text, /dsh-sync для этого не нужен/)
+      assert.match(text, /~\/\.dsh\/dsh-inbox\/queue\.json/)
+    } finally {
+      await ctx.disposeAll()
+    }
+  })
+})
+
+test('telegram_queue_setup: сохраняет remote и ветку в свой queue.json', async () => {
+  await withTempInbox(async dir => {
+    const ctx = await mount()
+    try {
+      const tool = ctx.toolsList.find(item => item.name === 'telegram_queue_setup')
+      assert.deepEqual(tool.parameters.required, ['remote'])
+      const remote = 'https://example.com/user/dsh-sync.git'
+      const text = await tool.execute({ remote, branch: 'inbox-team' })
+      assert.match(text, /Настройки очереди сохранены/)
+      assert.match(text, /Общая очередь: настроена/)
+      const own = JSON.parse(await readFile(join(dir, 'queue.json'), 'utf8'))
+      assert.equal(own.remote, remote)
+      assert.equal(own.branch, 'inbox-team')
+      // Пустой remote — локальный режим без исключения.
+      const local = await tool.execute({ remote: '' })
+      assert.match(local, /Очередь локальная/)
     } finally {
       await ctx.disposeAll()
     }
@@ -298,7 +321,8 @@ test('telegram_listen: без remote объясняет, что очередь �
       const text = await tool.execute({ enabled: true })
       assert.match(text, /⚠️ Не удалось переключить роль слушателя/)
       assert.match(text, /Общая очередь не настроена/)
-      assert.match(text, /dsh-sync\.json/)
+      assert.match(text, /~\/\.dsh\/dsh-inbox\/queue\.json/)
+      assert.match(text, /dsh-sync не требуется/)
     } finally {
       await ctx.disposeAll()
     }
@@ -334,7 +358,7 @@ test('регистрация инструментов — effect-owned: disposer
     const module = await import('../index.js')
     module.apply(ctx)
     await new Promise(resolve => setTimeout(resolve, 50))
-    assert.equal(registered.length, 7, 'все семь инструментов зарегистрированы')
+    assert.equal(registered.length, 8, 'все восемь инструментов зарегистрированы')
     for (const dispose of effects.reverse()) await dispose()
     assert.equal(registered.length, 0, 'disposer снимает регистрации — повторная загрузка не упрётся в дубли')
   })

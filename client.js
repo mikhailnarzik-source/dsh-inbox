@@ -37,6 +37,7 @@ window.__ModuleLoader__.load({
     const MENU_REFRESH_PATH = '/api/dsh-inbox/menu/refresh';
     const QUEUE_LISTENER_PATH = '/api/dsh-inbox/queue/listener';
     const QUEUE_SYNC_PATH = '/api/dsh-inbox/queue/sync';
+    const QUEUE_SETTINGS_PATH = '/api/dsh-inbox/queue/settings';
     const PROFILE_REFRESH_PATH = '/api/dsh-inbox/profile/refresh';
     const WEBHOOK_DELETE_PATH = '/api/dsh-inbox/webhook/delete';
     const SECURITY_PATH = '/api/dsh-inbox/security';
@@ -211,8 +212,21 @@ window.__ModuleLoader__.load({
       queueLastSync: 'Last sync:',
       queueNever: 'never',
       queueRemote: 'Repository:',
-      queueInline: 'Queue is off: commands run on this device right away. Fill "remote" in ~/.dsh/dsh-sync.json to share them between devices.',
-      queueHint: 'Commands are kept in the git branch inbox of the same repository as dsh-sync. Every device needs the bot token in its own vault; exactly one device is the listener.',
+      queueBranch: 'Branch:',
+      queueSource: 'Source:',
+      queueSourceOwn: 'own queue.json',
+      queueSourceSync: 'taken from dsh-sync',
+      queueSourceEnv: 'environment variable',
+      queueSourceNone: 'not configured',
+      queueFallback: 'The remote comes from ~/.dsh/dsh-sync.json. Save it here so the queue no longer depends on dsh-sync.',
+      queueSettingsHint: 'Queue settings live in ~/.dsh/dsh-inbox/queue.json; dsh-sync is not required.',
+      queueSave: 'Save queue settings',
+      queueSaving: 'Saving…',
+      queueSaved: 'Queue settings saved.',
+      queueSaveFailed: 'Could not save the queue settings.',
+      queueSaveTitle: 'Save the remote and the branch into the plugin\u2019s own queue.json',
+      queueInline: 'The shared queue is off: commands run on this device right away. Fill "remote" below to share them between devices; dsh-sync is not required.',
+      queueHint: 'Commands are kept in the git branch inbox of the chosen repository (the branch can be changed). Every device needs the bot token in its own vault; exactly one device is the listener.',
       queueNoToken: 'Save the bot token first.',
       securityTitle: 'Security',
       ownerLabel: 'Owner:',
@@ -409,8 +423,21 @@ window.__ModuleLoader__.load({
       queueLastSync: 'Последняя синхронизация:',
       queueNever: 'не было',
       queueRemote: 'Репозиторий:',
-      queueInline: 'Очередь не настроена: команды выполняются на этом устройстве сразу. Заполните «remote» в ~/.dsh/dsh-sync.json, чтобы делить их между устройствами.',
-      queueHint: 'Команды складываются в git-ветку inbox того же репозитория, что и dsh-sync. На каждом устройстве нужен свой токен бота в сейфе; слушателем может быть только одно устройство.',
+      queueBranch: 'Ветка:',
+      queueSource: 'Источник:',
+      queueSourceOwn: 'свой queue.json',
+      queueSourceSync: 'взято из dsh-sync',
+      queueSourceEnv: 'переменная окружения',
+      queueSourceNone: 'не настроена',
+      queueFallback: 'Remote взят из ~/.dsh/dsh-sync.json. Сохраните его здесь, чтобы очередь больше не зависела от dsh-sync.',
+      queueSettingsHint: 'Настройки очереди хранятся в ~/.dsh/dsh-inbox/queue.json; dsh-sync не требуется.',
+      queueSave: 'Сохранить настройки очереди',
+      queueSaving: 'Сохраняем…',
+      queueSaved: 'Настройки очереди сохранены.',
+      queueSaveFailed: 'Не удалось сохранить настройки очереди.',
+      queueSaveTitle: 'Сохранить remote и ветку в собственный queue.json плагина',
+      queueInline: 'Общая очередь не настроена: команды выполняются на этом устройстве сразу. Заполните «remote» ниже, чтобы делить их между устройствами; dsh-sync не требуется.',
+      queueHint: 'Команды складываются в git-ветку inbox выбранного репозитория (ветку можно изменить). На каждом устройстве нужен свой токен бота в сейфе; слушателем может быть только одно устройство.',
       queueNoToken: 'Сначала сохраните токен бота.',
       securityTitle: 'Безопасность',
       ownerLabel: 'Владелец:',
@@ -479,6 +506,7 @@ window.__ModuleLoader__.load({
 .dsh-inbox-note{margin:0;font-size:12px;line-height:17px;color:var(--dsw-alias-state-success-primary)}
 .dsh-inbox-note.is-bad{color:var(--dsw-alias-state-error-primary)}
 .dsh-inbox-error{margin:0;font-size:12px;line-height:17px;color:var(--dsw-alias-state-error-primary)}
+.dsh-inbox-warn{margin:0;font-size:12px;line-height:17px;color:var(--dsw-alias-state-warn-primary);text-align:justify;hyphens:auto}
 .dsh-inbox-pill,.dsh-inbox-badge{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;flex:0 0 auto;min-width:0;max-width:100%}
 .dsh-inbox-pill::before,.dsh-inbox-badge::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
 .dsh-inbox-pill.is-ok,.dsh-inbox-badge.is-on{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 55%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 16%,transparent);color:var(--dsw-alias-state-success-primary)}
@@ -762,6 +790,9 @@ window.__ModuleLoader__.load({
         const [allowDirty, setAllowDirty] = React.useState(false);
         const [ownerDraft, setOwnerDraft] = React.useState('');
         const [ownerDirty, setOwnerDirty] = React.useState(false);
+        const [queueRemoteDraft, setQueueRemoteDraft] = React.useState(() => typeof initialSnapshot?.queue?.remote === 'string' ? initialSnapshot.queue.remote : '');
+        const [queueBranchDraft, setQueueBranchDraft] = React.useState(() => typeof initialSnapshot?.queue?.branch === 'string' && initialSnapshot.queue.branch !== '' ? initialSnapshot.queue.branch : 'inbox');
+        const [queueDirty, setQueueDirty] = React.useState(false);
         const [dangerArmed, setDangerArmed] = React.useState('');
         const mounted = React.useRef(true);
 
@@ -830,6 +861,13 @@ window.__ModuleLoader__.load({
           const ownerId = typeof snapshot?.owner?.userId === 'string' ? snapshot.owner.userId : '';
           setOwnerDraft(ownerId);
         }, [snapshot?.owner?.userId, ownerDirty]);
+
+        // Queue fields follow the host configuration until the owner edits them.
+        React.useEffect(() => {
+          if (queueDirty) return;
+          setQueueRemoteDraft(typeof snapshot?.queue?.remote === 'string' ? snapshot.queue.remote : '');
+          setQueueBranchDraft(typeof snapshot?.queue?.branch === 'string' && snapshot.queue.branch !== '' ? snapshot.queue.branch : 'inbox');
+        }, [snapshot?.queue?.remote, snapshot?.queue?.branch, queueDirty]);
 
         const run = async (action, work) => {
           if (busy !== '') return;
@@ -1053,6 +1091,25 @@ window.__ModuleLoader__.load({
           }
         });
 
+        const saveQueue = () => run('queue-settings', async () => {
+          try {
+            const payload = await call(QUEUE_SETTINGS_PATH, {
+              remote: queueRemoteDraft.trim(),
+              branch: queueBranchDraft.trim(),
+            });
+            if (!mounted.current) return;
+            if (payload?.ok === true) {
+              setQueueDirty(false);
+              setNotice({ kind: 'ok', text: payload.message ?? t('queueSaved') });
+            } else {
+              setNotice({ kind: 'bad', text: payload?.message ?? t('queueSaveFailed') });
+            }
+            await refresh();
+          } catch {
+            if (mounted.current) setNotice({ kind: 'bad', text: t('queueSaveFailed') });
+          }
+        });
+
         const refreshProfile = () => run('profile', async () => {
           try {
             const payload = await call(PROFILE_REFRESH_PATH, { force: true });
@@ -1145,6 +1202,16 @@ window.__ModuleLoader__.load({
         const queueDeviceName = queueInfo.device?.name ?? snapshot?.device?.name ?? '';
         const queueDeviceId = queueInfo.device?.id ?? snapshot?.device?.id ?? '';
         const queueListener = queueInfo.listener === true;
+        const queueSource = typeof queueInfo.source === 'string' ? queueInfo.source : (queueConfigured ? 'own' : 'none');
+        const queueFallback = queueInfo.fallback === true || queueSource === 'dsh-sync';
+        const queueSettingsError = typeof queueInfo.settingsError === 'string' ? queueInfo.settingsError : '';
+        const queueSourceLabel = queueSource === 'own'
+          ? t('queueSourceOwn')
+          : queueSource === 'dsh-sync'
+            ? t('queueSourceSync')
+            : queueSource === 'env'
+              ? t('queueSourceEnv')
+              : t('queueSourceNone');
         const commandLines = [
           t('cmdHelp'),
           t('cmdStatus'),
@@ -1555,9 +1622,69 @@ window.__ModuleLoader__.load({
           ),
           h('p', { className: 'dsh-inbox-hint' },
             `${t('queueDevice')} ${queueDeviceName === '' ? '—' : `${queueDeviceName} (${queueDeviceId.slice(0, 8)})`}`),
-          queueConfigured
-            ? h('p', { className: 'dsh-inbox-hint' }, `${t('queueRemote')} ${queueInfo.remote ?? ''}`)
-            : h('p', { className: 'dsh-inbox-hint' }, t('queueInline')),
+          h('p', { className: 'dsh-inbox-hint' }, `${t('queueSource')} ${queueSourceLabel}`),
+          queueFallback ? h('p', { className: 'dsh-inbox-warn' }, t('queueFallback')) : null,
+          queueConfigured ? null : h('p', { className: 'dsh-inbox-hint' }, t('queueInline')),
+          queueSettingsError !== ''
+            ? h('p', { className: 'dsh-inbox-error' }, `${t('lastError')} ${queueSettingsError}`)
+            : null,
+          h(
+            'div',
+            { className: 'dsh-inbox-row' },
+            h('label', { className: 'dsh-inbox-label', htmlFor: 'dsh-inbox-queue-remote' }, t('queueRemote')),
+            h('input', {
+              id: 'dsh-inbox-queue-remote',
+              className: 'dsh-inbox-input',
+              type: 'text',
+              autoComplete: 'off',
+              spellCheck: false,
+              placeholder: 'https://github.com/you/dsh-sync.git',
+              value: queueRemoteDraft,
+              disabled: busy !== '',
+              onChange: event => {
+                setQueueDirty(true);
+                setQueueRemoteDraft(event.target.value);
+              },
+              onKeyDown: event => {
+                if (event.key === 'Enter') void saveQueue();
+              },
+            }),
+          ),
+          h(
+            'div',
+            { className: 'dsh-inbox-row' },
+            h('label', { className: 'dsh-inbox-label', htmlFor: 'dsh-inbox-queue-branch' }, t('queueBranch')),
+            h('input', {
+              id: 'dsh-inbox-queue-branch',
+              className: 'dsh-inbox-input',
+              type: 'text',
+              autoComplete: 'off',
+              spellCheck: false,
+              placeholder: 'inbox',
+              value: queueBranchDraft,
+              disabled: busy !== '',
+              onChange: event => {
+                setQueueDirty(true);
+                setQueueBranchDraft(event.target.value);
+              },
+              onKeyDown: event => {
+                if (event.key === 'Enter') void saveQueue();
+              },
+            }),
+          ),
+          h(
+            'div',
+            { className: 'dsh-inbox-row' },
+            h('button', {
+              type: 'button',
+              className: 'dsh-inbox-button is-primary',
+              disabled: busy !== '',
+              title: t('queueSaveTitle'),
+              'aria-label': t('queueSaveTitle'),
+              onClick: () => void saveQueue(),
+            }, busy === 'queue-settings' ? t('queueSaving') : t('queueSave')),
+          ),
+          h('p', { className: 'dsh-inbox-hint' }, t('queueSettingsHint')),
           queueConfigured
             ? h(
                 'div',

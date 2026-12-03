@@ -1,11 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { commandIdFor, pickClaimWinner } from '../lib/queue.mjs'
 import { botIdFromToken } from '../lib/device.mjs'
-import { commandItem, withQueueWorld } from './git-helpers.mjs'
+import { commandItem, git, withQueueWorld } from './git-helpers.mjs'
 
 test('botIdFromToken и commandIdFor: стабильные id без токена', () => {
   assert.equal(botIdFromToken('123456789:AAHfakeTOKENvalue_0123456789abcdef'), '123456789')
@@ -188,5 +189,30 @@ test('очередь не содержит токена и приватных п
     assert.equal(record.botId, '123456')
     assert.equal(record.chatId, '555')
     assert.equal(record.deviceId, 'dev-a')
+  })
+})
+
+test('своя ветка очереди: push уходит в настроенную ветку', async () => {
+  await withQueueWorld(async ({ make, remote }) => {
+    const queue = make({ id: 'dev-a', name: 'A' }, { branch: 'inbox-team' })
+    assert.equal(queue.branch, 'inbox-team')
+    const enqueued = await queue.enqueueCommand(commandItem(950, '/help'))
+    assert.equal(enqueued.ok, true)
+    const refs = await git(['--git-dir', remote, 'for-each-ref', '--format=%(refname:short)', 'refs/heads'], remote)
+    const branches = refs.stdout.split(/\r?\n/).map(line => line.trim())
+    assert.ok(branches.includes('inbox-team'), `ветки remote: ${branches.join(', ')}`)
+    assert.equal(branches.includes('inbox'), false, 'ветка по умолчанию не создавалась')
+  })
+})
+
+test('reset: локальная копия удаляется и клонируется заново из remote', async () => {
+  await withQueueWorld(async ({ make, root }) => {
+    const queue = make({ id: 'dev-a', name: 'A' })
+    await queue.enqueueCommand(commandItem(951, '/help'))
+    assert.equal(existsSync(join(root, 'clone-dev-a', '.git')), true)
+    await queue.reset()
+    assert.equal(existsSync(join(root, 'clone-dev-a')), false)
+    await queue.sync()
+    assert.equal((await queue.snapshot()).counts.total, 1, 'команда снова видна после клонирования')
   })
 })
