@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Browser half of `dsh-inbox` — «Входящие».
  *
  * Contributes the plugin settings page: the token field (write-only, the
@@ -466,11 +466,11 @@ window.__ModuleLoader__.load({
       profileRefreshed: 'Профиль бота обновлён.',
       profileFailed: 'Не удалось обновить профиль бота.',
       profileNotPublished: 'ещё не опубликован',
-      webhookWarning: 'У бота задан webhook, он блокирует long polling:',
-      webhookDelete: 'Снять webhook',
-      webhookDeleteConfirm: 'Снять webhook, чтобы long polling снова работал?',
-      webhookDeleted: 'Webhook снят.',
-      webhookFailed: 'Не удалось снять webhook.',
+      webhookWarning: 'Бот не получает сообщения: у него включена внешняя доставка. Отключите её, чтобы DSH снова принимал сообщения:',
+      webhookDelete: 'Отключить внешнюю доставку',
+      webhookDeleteConfirm: 'Отключить внешнюю доставку, чтобы DSH снова получал сообщения?',
+      webhookDeleted: 'Внешняя доставка отключена.',
+      webhookFailed: 'Не удалось отключить внешнюю доставку.',
       connectFirst: 'Белый список, текущая сессия, команды и очередь появятся после подключения бота: сохраните токен и нажмите «Проверить».',
       moreTitle: 'Дополнительно',
       moreHint: 'Здесь свёрнуты технические настройки: токен бота и проверка, белый список, безопасность, сессия, команды, меню и профиль бота, общая очередь.',
@@ -1856,9 +1856,7 @@ window.__ModuleLoader__.load({
             : null,
           snapshot?.lastError
             ? h('p', { className: 'dsh-inbox-error' }, `${t('lastError')} ${snapshot.lastError}`)
-            : snapshot
-              ? h('p', { className: 'dsh-inbox-hint' }, `${t('lastError')} ${t('noError')}`)
-              : null,
+            : null,
           notice !== null
             ? h('p', { className: notice.kind === 'ok' ? 'dsh-inbox-note' : 'dsh-inbox-note is-bad' }, notice.text)
             : null,
